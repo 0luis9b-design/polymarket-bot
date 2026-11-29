@@ -91,9 +91,11 @@ def parse_clubelo(text):
 
 
 class Form:
-    def __init__(self, store, fetch_markets=None, fetch_text=get_text, fetch_json=get_json):
+    def __init__(self, store, fetch_markets=None, fetch_text=get_text, fetch_json=get_json, fetch_keyset=None):
         self.store = store
         self.fetch_markets = fetch_markets
+        # Im Betrieb Zeiger-Abruf (/markets/keyset); Tests mit eigener Liste blättern über die Seitenzahl
+        self.fetch_keyset = fetch_keyset or (polymarket.fetch_markets_keyset if fetch_markets is polymarket.fetch_markets else None)
         self.fetch_text = fetch_text
         self.fetch_json = fetch_json
         self._ratings = (None, None)      # (Anzahl Ergebnisse, Wertung)
@@ -103,48 +105,79 @@ class Form:
         self._match = {}                  # (Ereignis, Tag) -> passendes ClubElo-Spiel (Namensvergleich ist teuer)
 
     # ------------------------------------------------------------------ Ergebnisse sammeln
-    def _window(self, lo, hi, off, now):
-        """Eine Seite je Tag (Sport, E-Sport) – gibt (neue Ergebnisse, Abrufe, weitere Seite vorhanden?) zurück."""
+    def _slugs(self):
+        return [t.partition(":")[0] for t in config.ALL_TAGS if t.partition(":")[0] in ("sports", "esports")]
+
+    def _page(self, params, cursor):
+        """Eine Seite (höchstens 100) -> (Märkte, nächster Zeiger oder None)."""
+        if self.fetch_keyset:
+            return self.fetch_keyset(params, cursor)
+        off = int(cursor or 0)
+        raws = self.fetch_markets({**params, "offset": off})
+        return raws, (str(off + 100) if len(raws) >= 100 else None)
+
+    def _window(self, lo, hi, curs, now):
+        """Je Bereich (Sport, E-Sport) die nächste Seite eines Zeitfensters.
+
+        curs: {Bereich: Zeiger oder None (= erste Seite)}; wer fertig ist, fehlt in der Rückgabe.
+        Gibt (neue Ergebnisse, Abrufe, Zeiger für die nächste Runde) zurück."""
         added = pages = 0
-        more = False
-        for slug in [t.partition(":")[0] for t in config.ALL_TAGS if t.partition(":")[0] in ("sports", "esports")]:
+        nxt = {}
+        for slug, cur in curs.items():
             tid = polymarket.tag_id(slug) if self.fetch_markets is polymarket.fetch_markets else slug
             if not tid:
                 continue
-            raws = self.fetch_markets({"tag_id": tid, "sports_market_types": "moneyline", "closed": "true", "include_tag": "true",
-                                       "limit": 100, "offset": off, "end_date_min": lo.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                                       "end_date_max": hi.strftime("%Y-%m-%dT%H:%M:%SZ")})
+            raws, cur2 = self._page({"tag_id": tid, "sports_market_types": "moneyline", "closed": "true", "include_tag": "true",
+                                     "limit": 100, "end_date_min": lo.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                     "end_date_max": hi.strftime("%Y-%m-%dT%H:%M:%SZ")}, cur)
             pages += 1
             added += self._store_results(raws, slug, now)
-            more = more or len(raws) >= 100
-        return added, pages, more
+            if cur2 and raws:
+                nxt[slug] = cur2
+        return added, pages, nxt
 
     def collect(self, now):
         """Entschiedene Sieger-Märkte sammeln – die neuesten zuerst, weil sie für die heutige Stärke am meisten zählen.
 
         1) Jede Stunde die letzten 36 Stunden (auch Märkte, deren offizielles Ende noch kommt: Tischtennis + 7 Tage).
         2) Mit den übrigen Abrufen rückwärts Tag für Tag bis FORM_DAYS (Zeiger kv form:back). Die Reihenfolge des
-           Sammelns ist egal: Die Wertung wird immer in zeitlicher Reihenfolge der Spiele gerechnet."""
+           Sammelns ist egal: Die Wertung wird immer in zeitlicher Reihenfolge der Spiele gerechnet.
+
+        2.11.3: Blättern mit Zeiger (/markets/keyset) statt Seitenzahl – vom 23.11. abends an lehnte Polymarket jede
+        Stunde „offset too large“ ab, der Rückwärts-Durchlauf blieb am 22.11. hängen. Zusätzlich je Tag höchstens
+        FORM_DAY_PAGES Seiten je Bereich: Kommt ein Tag nie zu Ende (etwa weil ein Filter nicht greift), geht es trotzdem weiter."""
         if not self.fetch_markets:
             return 0
-        added = pages = off = 0
+        added = pages = 0
         recent = now - timedelta(hours=36)
-        while pages < config.FORM_PAGES // 2:
-            a, p, more = self._window(recent, now + timedelta(days=8), off, now)
-            added, pages, off = added + a, pages + p, off + 100
-            if not more:
+        curs = {s: None for s in self._slugs()}
+        while curs and pages < config.FORM_PAGES // 2:
+            a, p, curs = self._window(recent, now + timedelta(days=8), curs, now)
+            added, pages = added + a, pages + p
+            if not p:
                 break
         st = self.store.kv_json("form:back", None) or {}
         back = datetime.fromisoformat(st["back"]) if st.get("back") else recent
-        off = int(st.get("off", 0))
+        curs = st["cur"] if isinstance(st.get("cur"), dict) else {s: None for s in self._slugs()}
+        day_pages = int(st.get("seiten", 0))
         while pages < config.FORM_PAGES and back > now - timedelta(days=config.FORM_DAYS):
-            a, p, more = self._window(back - timedelta(days=1), back, off, now)
-            added, pages = added + a, pages + p
-            if more:
-                off += 100
-            else:
-                back, off = back - timedelta(days=1), 0
-        self.store.kv_set("form:back", json.dumps({"back": back.isoformat(timespec="seconds"), "off": off}))
+            try:
+                a, p, curs = self._window(back - timedelta(days=1), back, curs, now)
+            except HttpError as e:
+                # Ein gespeicherter Zeiger kann ablaufen (HTTP 422) – dann den Rest dieses Tages auslassen
+                if e.status != 422 or not any(curs.values()):
+                    raise
+                log.info("Form-Modell: Zeiger für %s abgelaufen, Tag übersprungen", back.date())
+                a, p, curs = 0, 1, {}
+            if not p:
+                break     # keine Bereiche abrufbar (Tag-Kennung fehlt) – Zeiger nicht weiterschieben
+            added, pages, day_pages = added + a, pages + p, day_pages + 1   # Seiten je Bereich
+            if curs and day_pages >= config.FORM_DAY_PAGES:
+                log.info("Form-Modell: %s nach %s Seiten abgeschlossen (Obergrenze je Tag)", back.date(), day_pages)
+                curs = {}
+            if not curs:
+                back, curs, day_pages = back - timedelta(days=1), {s: None for s in self._slugs()}, 0
+        self.store.kv_set("form:back", json.dumps({"back": back.isoformat(timespec="seconds"), "cur": curs, "seiten": day_pages}))
         return added
 
     def _store_results(self, raws, slug, now):

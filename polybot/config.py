@@ -142,6 +142,7 @@ FORM_MIN_GAMES = _i("FORM_MIN_GAMES", 8)         # beide Seiten brauchen so viel
 FORM_STAKE = _f("FORM_STAKE", 5.0)
 FORM_DAYS = _i("FORM_DAYS", 90)                  # so weit zurück werden Ergebnisse gesammelt
 FORM_PAGES = _i("FORM_PAGES", 20)                # Abrufe je Stunde fürs Sammeln (à 100 Märkte)
+FORM_DAY_PAGES = _i("FORM_DAY_PAGES", 15)        # höchstens so viele Seiten je Tag und Bereich beim Rückwärts-Sammeln (2.11.3)
 CLUBELO_URL = os.environ.get("CLUBELO_URL", "http://api.clubelo.com/Fixtures")
 API_FOOTBALL_KEY = os.environ.get("API_FOOTBALL_KEY", "").strip()   # freiwillig: Verletzte/Gesperrte (Gratis-Plan 100/Tag)
 ALL_MAX_PER_SUB = _i("ALL_MAX_PER_SUB", 25)      # je Konto und Sportart/Unterbereich höchstens so viele offene Wetten

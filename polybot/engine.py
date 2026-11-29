@@ -20,7 +20,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from . import base_model, config, crypto_model, form_model, events, hindsight, notify, polymarket, sports_model, taxonomy, weather_model
+from . import base_model, config, crypto_model, form_model, events, hindsight, notify, polymarket, settings, sports_model, taxonomy, weather_model
 from .paperview import hit as paperview_hit
 from .store import DECIDED_SQL, HIT_SQL
 from .agents.coordinator import Coordinator
@@ -160,6 +160,8 @@ class Engine:
         self.migrate_unpause()
         self.state["paused"] = self.store.kv_json("paused_state", {}) or {}
         self.migrate_mix()
+        if live:
+            self.migrate_form_pause()
         saved = store.kv_json("last_state", {})  # letzte Analyse nach Neustart weiter anzeigen
         for k in ("last_scan", "opportunities", "skips", "markets_seen", "duration", "arbs", "weights"):
             if k in saved:
@@ -1241,6 +1243,17 @@ class Engine:
         events.emit(self.store, "normal", "risikobremse", f"Großer Verlust: {a['name']}",
                     f"{what} · Kontowert {_usd(eq)} · Konto handelt weiter (keine Pause eingestellt)",
                     key=f"verlust:{aid}:{key}:{saved.get('day')}", agent="trader", telegram=False, dedupe_h=20)
+
+    def migrate_form_pause(self):
+        """29.11. (Freigabe Luis, Bericht #6): Wetten des Form-Modells einmalig ausschalten – es lag gesichert schlechter als
+        der Markt (Brier 0,288 gegen 0,238, 138 Prognosen), und das Sammeln war seit 23.11. kaputt. Gemessen wird weiter
+        („form.elo“ in der Prognose-Historie). Wieder einschalten: Einstellungen › Kategorien › FORM_TIPS."""
+        st = self.store
+        if st.kv_get("form_pause_v1"):
+            return
+        if settings.update(st, {"FORM_TIPS": False}):
+            st.log("Form-Modell: Wetten ausgeschaltet (Prognosen werden weiter gemessen) – Einstellung FORM_TIPS")
+        st.kv_set("form_pause_v1", datetime.now(timezone.utc).isoformat(timespec="seconds"))
 
     def migrate_unpause(self):
         """17.11.: Alle Pausen aufheben (Konten werden nicht mehr pausiert). Einmalig."""

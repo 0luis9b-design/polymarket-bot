@@ -183,7 +183,7 @@ def test_bets_review_shows_overconfidence_on_traded_markets(tmp_path):
     _pos(st, "weather", "model", "sold", 0.70, 0.50, -2.0)
     _pos(st, "sports", "base", "won", 0.60, 0.55, 4.0)
     _pos(st, "crypto", "arb", "won", 0.5, 0.5, 1.0)                                  # Arbitrage zählt nicht
-    lines, recs = reports.bets_review(st, (NOW - timedelta(days=3)).isoformat())
+    lines, recs = reports.bets_review(st, (NOW - timedelta(days=3)).isoformat(), now=NOW)
     md = "\n".join(lines)
     assert "| Wetter | eigenes Modell | 40 | 70 % | 50 % | 40 % | -40 $ | 1 / -2 $ | -42 $ |" in md
     assert "Sport" not in md.split("Dieselben Wetten")[0].split("|---|")[1]          # 1 Wette ist zu wenig für eine Zeile

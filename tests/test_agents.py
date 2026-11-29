@@ -878,6 +878,8 @@ def test_report_has_all_sections_only_measured_values(tmp_path, monkeypatch, cap
     assert "Prognosen mit bekanntem Ergebnis: 0" in md and "Keine Daten." in md and "Strategie × Thema" in md and "| Haupt |" in md
     lines = [x.message for x in caplog.records if x.message.startswith(f"CLAUDE-REVIEW#{rid}| ")]
     assert lines[0].endswith(r["title"]) and lines[-1].endswith("ENDE") and len(lines) == md.count("\n") + 3
+    # 2.11.3: jede Zeile trägt ihre Nummer, damit sich die Reihenfolge aus dem Railway-Log wiederherstellen lässt
+    assert [int(x.split("| ")[1]) for x in lines] == list(range(len(lines)))
     assert store.scalar("SELECT COUNT(*) FROM events WHERE type='bericht'") == 1
     n = store.scalar("SELECT COUNT(*) FROM recommendations")
     reports.generate(co, NOW + timedelta(hours=1))

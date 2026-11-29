@@ -1,7 +1,7 @@
 """Claude-Review-Bericht: zweimal pro Woche ein vollständiger Lagebericht aus gemessenen Werten.
 
 Der Bot schreibt den Bericht selbst (ohne Sprachmodell, ohne bezahlte Schnittstelle), speichert ihn dauerhaft
-und gibt ihn zusätzlich zeilenweise ins Railway-Log (Präfix „CLAUDE-REVIEW#<Nr>| “). Dort liest ihn die geplante
+und gibt ihn zusätzlich zeilenweise ins Railway-Log (Präfix „CLAUDE-REVIEW#<Nr>| <Zeile>| “). Dort liest ihn die geplante
 Claude-Sitzung und bespricht ihn mit Luis. Der Bericht ändert nichts am System – Empfehlungen sind Vorschläge.
 
 Jede Zahl stammt aus der Datenbank. Wo nichts gemessen wurde, steht „keine Daten“.
@@ -89,7 +89,7 @@ def source_review(st, min_n=10, top=5):
     return L
 
 
-def bets_review(st, since_iso, min_n=5):
+def bets_review(st, since_iso, min_n=5, now=None):
     """Wetten im Rückblick: Haben die gekauften Wetten so oft gewonnen, wie der Bot beim Kauf erwartet hat?
 
     Anlass 18.11.: Die Wetter-Prognose ist im Schnitt besser als der Marktpreis, trotzdem stehen alle Wetter-Konten
@@ -108,7 +108,7 @@ def bets_review(st, since_iso, min_n=5):
              "(alle Konten zusammen, seit Start; „erwartet“ = eigene Gewinnchance beim Kauf, „Preis“ = was der Markt dafür verlangte; "
              "„mit Ausgang“ zählt auch vorher verkaufte Wetten, sobald ihr Markt entschieden ist – „gewonnen“ = Markt ging für uns aus)")
     L.append("")
-    rec_cut = max(st.kv_get("rueckblick:seit") or "", (datetime.now(timezone.utc) - timedelta(days=14)).isoformat(timespec="seconds"))
+    rec_cut = max(st.kv_get("rueckblick:seit") or "", ((now or datetime.now(timezone.utc)) - timedelta(days=14)).isoformat(timespec="seconds"))
     groups = {}
     for r in rows:
         groups.setdefault((r["category"], r["lane"] if r["lane"] in LANES else None), []).append(r)
@@ -453,7 +453,7 @@ def build(coord, now, since):
             rows.append(line)
         L += _table(["Strategie"] + [n for _, n in topics], rows)
         add("")
-    lines, more = bets_review(st, since_iso)
+    lines, more = bets_review(st, since_iso, now=now)
     L += lines
     recs += more
     L += hindsight_effect(st, now)
@@ -642,10 +642,11 @@ def generate(coord, now=None, kind="geplant"):
     rid = cur.lastrowid
     sync_recommendations(st, rid, recs, now)
     st.kv_set("report:last_day", now.astimezone(BERLIN).strftime("%Y-%m-%d"))
-    log.info("%s#%d| BEGINN %s", PREFIX, rid, title)
-    for line in md.split("\n"):
-        log.info("%s#%d| %s", PREFIX, rid, line)
-    log.info("%s#%d| ENDE", PREFIX, rid)
+    # 2.11.3: mit Zeilennummer – Railway gibt Zeilen aus derselben Millisekunde nicht immer in der richtigen Reihenfolge
+    # zurück (Bericht #6: Strategie-Zeilen standen mitten in der Quellen-Tabelle). Sortiert nach Nummer stimmt es wieder.
+    lines = [f"BEGINN {title}"] + md.split("\n") + ["ENDE"]
+    for i, line in enumerate(lines):
+        log.info("%s#%d| %04d| %s", PREFIX, rid, i, line)
     events.emit(st, "normal", "bericht", f"Claude-Review-Bericht #{rid} ist fertig",
                 f"{len(recs)} Empfehlung(en). Im Dashboard unter „Claude-Berichte“ – oder mit Claude besprechen.",
                 key=f"bericht:{rid}", agent="coordinator")

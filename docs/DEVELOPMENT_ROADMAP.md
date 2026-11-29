@@ -1,7 +1,7 @@
 # Entwicklungs-Roadmap
 
 Priorität: **1** = verhindert Schaden oder ist Voraussetzung · **2** = Kern des Zielsystems · **3** = Ausbau.
-Status: ✅ erledigt (mit Tests belegt) · 🔧 in Arbeit · ⏳ geplant. Stand: 22.11.2026, Version 2.9.1.
+Status: ✅ erledigt (mit Tests belegt) · 🔧 in Arbeit · ⏳ geplant. Stand: 29.11.2026, Version 2.11.3.
 
 ## Phase 1–2 · Audit und Architektur — ✅
 Dokumente: `PROJECT_AUDIT.md`, `SYSTEM_ARCHITECTURE.md`, `TECHNICAL_DEBT.md`, `RISK_REGISTER.md`, diese Datei.
@@ -224,6 +224,26 @@ Bericht. Solange ClubElo nicht erreichbar ist, hat das Form-Modell für Fußball
 Nicht gebaut (kostet Geld oder braucht ein Sprachmodell): mehr Buchmacher-Quoten (The Odds API ab 30 $/Monat),
 Nachrichten verstehen. Direkter Vergleich: steckt in der Elo-Wertung, sofern die Seiten schon gegeneinander gespielt haben;
 für sich allein sagt er wenig über das nächste Spiel.
+
+## Version 2.11.3 · Befunde aus dem Claude-Review vom 29.11. (Bericht #6, Freigabe Luis: „Alles nacheinander“) — ✅
+Befund aus den Logs 23.–29.11.: Seit 23.11. abends lehnte Polymarket das stündliche Sammeln des Form-Modells ab (HTTP 422
+„offset too large, use /markets/keyset for deeper pagination“) – der Rückwärts-Zeiger blieb am 22.11. hängen. Fast jedes Mal
+direkt danach war Polymarket 5 Minuten pausiert und der Strategie-Agent scheiterte (81 von 175 Läufen): Die Ablehnung zählte
+zur Fehlerserie der Quelle, zusammen mit den Fehlern 500 beim Teilen einer Seite (2.9.1) waren es 5 in Folge. Das Form-Modell
+lag gegen den Markt gesichert schlechter (Tischtennis, Brier 0,288 gegen 0,238, 138 Prognosen aus 76 Ereignissen).
+
+| Schritt | Status |
+|---|---|
+| `polymarket.fetch_markets_keyset`: Abruf mit Zeiger (`after_cursor` / `next_cursor`) statt Seitenzahl; Form-Modell sammelt damit (Zeiger je Bereich in kv `form:back`, abgelaufener Zeiger → Tag übersprungen) | ✅ mit Test |
+| Höchstens `FORM_DAY_PAGES` (15) Seiten je Tag und Bereich beim Rückwärts-Sammeln – ein Tag, der nie zu Ende kommt, hält den Durchlauf nicht mehr auf | ✅ mit Test |
+| `sources.after`: HTTP 400/404/422 („Anfrage abgelehnt“) zählt als Fehler in der Statistik, aber nicht zur Fehlerserie, die die Quelle pausiert; 403/451/429 und 5xx wie bisher | ✅ mit Test |
+| Form (Elo): Wetten einmalig ausgeschaltet (`Engine.migrate_form_pause`, kv `form_pause_v1`, Einstellung `FORM_TIPS`); Prognosen laufen weiter als `form.elo` in die Prognose-Historie | ✅ mit Test |
+| Bericht im Railway-Log mit Zeilennummer (`CLAUDE-REVIEW#<Nr>| <Zeile>| …`): Railway lieferte Zeilen derselben Millisekunde teils vertauscht (Bericht #6: Strategie-Zeilen in der Quellen-Tabelle) | ✅ mit Test |
+| Test „Wetten im Rückblick“ hing am heutigen Datum (14-Tage-Grenze) – `bets_review` bekommt den Berichtszeitpunkt | ✅ |
+
+Prüfen im Bericht Mi 02.12.: Wächst „gesammelte Ergebnisse je Sportart“ wieder, läuft der Rückwärts-Zeiger über den 22.11.
+hinaus, und scheitert der Strategie-Agent seltener? Form-Wetten erst wieder einschalten, wenn das Modell gegen den Markt
+mindestens gleichauf liegt (≥ 30 Ereignisse).
 
 ## Machbarkeit (geprüft)
 | Ressource | Heute | Mit Ausbau (geschätzt) | Grenze |

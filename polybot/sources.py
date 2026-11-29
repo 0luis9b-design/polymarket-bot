@@ -43,6 +43,7 @@ _HOSTS = {h: sid for sid, s in SOURCES.items() for h in s["hosts"]}
 _lock = threading.Lock()
 _stats = {}       # (source, day) -> dict
 _runtime = {}     # source -> {"last_call", "pause_until", "streak", "minute": [(ts, units)]}
+REJECTED = (400, 404, 422)   # Anfrage abgelehnt: zählt als Fehler in der Statistik, aber nicht zur Fehlerserie (Pause)
 
 _SECRET_PATTERNS = [
     (re.compile(r"(bot)\d{4,}:[A-Za-z0-9_-]{6,}"), r"\1<geheim>"),
@@ -125,6 +126,12 @@ def after(sid, ok, status=None, ms=0.0, msg=""):
         row["errors"] += 1
         row["last_error"] = stamp
         row["last_msg"] = redact(msg)[:200]
+        # 2.11.3: Eine abgelehnte Anfrage (400, 404, 422) heißt „Anfrage falsch“, nicht „Quelle gestört“. Live
+        # 24.–29.11.: Die stündliche Ablehnung beim Form-Modell (422) zählte zur Fehlerserie; zusammen mit den Fehlern 500
+        # beim Teilen einer Seite im Strategie-Agenten ergab das 5 in Folge -> Polymarket 5 min pausiert, Agent gescheitert.
+        # 403/451 (gesperrt) und 429 (gebremst) zählen weiter.
+        if status in REJECTED:
+            return
         rt["streak"] += 1
         if status == 429:
             row["limited"] += 1

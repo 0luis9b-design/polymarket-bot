@@ -9,7 +9,7 @@ W = Wahrscheinlichkeit, A = Auswirkung (1 niedrig – 3 hoch).
 | R3 | Datenbank geht verloren oder wird beschädigt | 1 | 3 | tägliches Backup auf dem Volume (7 Stück), Integritätsprüfung. **Rest-Risiko:** Backup liegt auf demselben Volume | umgesetzt |
 | R4 | Überanpassung: eine Strategie sieht im Rückblick gut aus und versagt danach | 3 | 2 | zeitliche Trennung Training/Test, Mindest-Stichprobe, Warnung im Strategie-Labor | umgesetzt |
 | R5 | Blick in die Zukunft im Backtest (Look-ahead) | 2 | 3 | nur Preise **vor** dem Stichzeitpunkt, Ergebnis nur zur Auswertung, Tests dafür | umgesetzt |
-| R6 | Polymarket ändert die API | 2 | 3 | defensive Auswertung, Quellen-Überwachung mit Ausfall-Meldung, Agenten-Fehler im Dashboard | teilweise – keine aufgezeichneten Testdaten (T18) |
+| R6 | Polymarket ändert die API | 2 | 3 | defensive Auswertung, Quellen-Überwachung mit Ausfall-Meldung, Agenten-Fehler im Dashboard; abgelehnte Anfragen pausieren die Quelle nicht (2.11.3) | teilweise – eingetreten 23.11.: tiefe Seitenzahlen bei `/markets` abgelehnt (T36), Form-Modell auf Zeiger-Abruf umgestellt |
 | R7 | Geheimnis gelangt in Logs | 2 | 3 | Schwärzen aller Fehlertexte, kein Schlüssel in URLs | umgesetzt |
 | R8 | Railway-Kosten steigen durch Speicher/CPU | 1 | 2 | Aufbewahrungsregeln, Ressourcen-Anzeige, Zeitbudget pro Agent | umgesetzt |
 | R9 | Zu viele Telegram-Meldungen, wichtige gehen unter | 3 | 1 | Prioritäten, Tageslimit, Ruhezeit | umgesetzt |

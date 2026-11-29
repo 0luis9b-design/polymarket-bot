@@ -223,6 +223,21 @@ def fetch_markets(params):
     return data if isinstance(data, list) else (data.get("data") or [])
 
 
+def fetch_markets_keyset(params, cursor=None):
+    """Wie fetch_markets, aber mit Zeiger statt Seitenzahl: gibt (Märkte, nächster Zeiger oder None) zurück.
+
+    Live ab 23.11.: /markets lehnt große Seitenzahlen ab (HTTP 422 „offset too large, use /markets/keyset for deeper
+    pagination“). /markets/keyset nimmt kein „offset“, sondern „after_cursor“ aus dem „next_cursor“ der vorigen Antwort;
+    fehlt „next_cursor“, ist es die letzte Seite."""
+    p = {k: v for k, v in params.items() if k != "offset"}
+    if cursor:
+        p["after_cursor"] = cursor
+    data = get_json(f"{GAMMA}/markets/keyset", params=p, retries=1)
+    if isinstance(data, list):
+        return data, None
+    return (data.get("markets") or data.get("data") or []), (data.get("next_cursor") or None)
+
+
 def fetch_price_history(token_id, start_ts, end_ts, fidelity=60):
     """Preisverlauf eines Outcome-Tokens: Liste (Zeit, Preis), auch für geschlossene Märkte."""
     data = get_json(f"{CLOB}/prices-history", params={"market": token_id, "startTs": int(start_ts), "endTs": int(end_ts),

@@ -1,8 +1,12 @@
 """Versionsstand des Systems. CHANGES wird im Claude-Bericht unter „Neue Funktionen“ gezeigt."""
-VERSION = "2.11.2"
+VERSION = "2.11.3"
 
 # (Datum, Version, Text) – neueste zuerst
 CHANGES = [
+    ("2026-11-29", "2.11.3", "Form-Modell: Ergebnisse werden wieder gesammelt – Polymarket lehnte seit 23.11. das Weiterblättern mit Seitenzahl ab („offset too large“), jetzt Abruf mit Zeiger (/markets/keyset) und höchstens 15 Seiten je Tag"),
+    ("2026-11-29", "2.11.3", "Betrieb: Eine abgelehnte Anfrage (HTTP 400/404/422) zählt nicht mehr zur Fehlerserie einer Quelle – sie hatte Polymarket immer wieder 5 Minuten pausiert und den Strategie-Agenten scheitern lassen (81 von 175 Läufen)"),
+    ("2026-11-29", "2.11.3", "Form (Elo): Wetten einmalig ausgeschaltet (Modell lag schlechter als der Markt); Prognosen werden weiter gemessen, Schalter FORM_TIPS unter Einstellungen"),
+    ("2026-11-29", "2.11.3", "Bericht im Railway-Log mit Zeilennummer – Railway lieferte Zeilen derselben Millisekunde manchmal vertauscht, Tabellen sahen durcheinander aus"),
     ("2026-11-23", "2.11.2", "ClubElo ist vom Server aus gerade nicht erreichbar: nur noch ein kurzer Versuch alle 6 Stunden, damit der Lauf nicht wartet"),
     ("2026-11-23", "2.11.1", "Form-Modell: neueste Ergebnisse zuerst sammeln (vorher begann es im August), Wertung erst ab 8 Spielen je Seite; ClubElo bei Zeitüberschreitung nach 1 h erneut, mit längerer Wartezeit"),
     ("2026-11-23", "2.11.0", "Form-Modell (Elo): Stärke beider Seiten nach ihren Ergebnissen, gewichtet nach der Stärke der Gegner – Fußball von ClubElo (kostenlos), Tennis, Tischtennis, Basketball, Eishockey, MMA und E-Sport aus den Ergebnissen entschiedener Polymarket-Spiele. Wird gegen den Markt gemessen (Bericht) und wettet in eigenen Konten „Form (Elo)“, wenn es mind. 5 Punkte mehr sieht als der Preis"),
