@@ -1,8 +1,9 @@
 """Versionsstand des Systems. CHANGES wird im Claude-Bericht unter „Neue Funktionen“ gezeigt."""
-VERSION = "2.11.3"
+VERSION = "2.11.4"
 
 # (Datum, Version, Text) – neueste zuerst
 CHANGES = [
+    ("2026-11-29", "2.11.4", "Strategie-Agent: Beim Umgehen eines defekten Polymarket-Eintrags zählen die Teilstücke nicht mehr zur Fehlerserie – das gezielte Suchen pausierte Polymarket selbst für 5 Minuten, der Datensatz wuchs nicht"),
     ("2026-11-29", "2.11.3", "Form-Modell: Ergebnisse werden wieder gesammelt – Polymarket lehnte seit 23.11. das Weiterblättern mit Seitenzahl ab („offset too large“), jetzt Abruf mit Zeiger (/markets/keyset) und höchstens 15 Seiten je Tag"),
     ("2026-11-29", "2.11.3", "Betrieb: Eine abgelehnte Anfrage (HTTP 400/404/422) zählt nicht mehr zur Fehlerserie einer Quelle – sie hatte Polymarket immer wieder 5 Minuten pausiert und den Strategie-Agenten scheitern lassen (81 von 175 Läufen)"),
     ("2026-11-29", "2.11.3", "Form (Elo): Wetten einmalig ausgeschaltet (Modell lag schlechter als der Markt); Prognosen werden weiter gemessen, Schalter FORM_TIPS unter Einstellungen"),

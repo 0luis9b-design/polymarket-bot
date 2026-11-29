@@ -229,7 +229,11 @@ class StrategyAgent(Agent):
         Teilung oder ist das Zusatz-Budget aufgebraucht, ist Polymarket wirklich gestört – dann gilt der alte Weg (Abbruch).
         Gibt (Märkte, Zahl der übersprungenen Einträge) zurück."""
         try:
-            return self.fetch_markets({**params, "limit": size, "offset": offset}), 0
+            q = {**params, "limit": size, "offset": offset}
+            # 2.11.4: Teilstücke als Probe – live 29.11. nach 2.11.3: Seite (2 Versuche) + 25er-Stück (2 Versuche) + 5er-Stück
+            # = 5 Fehler in Folge -> Polymarket 5 min pausiert, Agent gescheitert, Datensatz wuchs nicht
+            probe = size < 100 and self.fetch_markets is polymarket.fetch_markets
+            return (self.fetch_markets(q, probe=True) if probe else self.fetch_markets(q)), 0
         except HttpError as e:
             if e.status is None or e.status < 500:
                 raise

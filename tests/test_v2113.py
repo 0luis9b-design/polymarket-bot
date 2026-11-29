@@ -119,3 +119,33 @@ def test_form_bets_switched_off_once_but_forecasts_still_logged(tmp_path, monkey
     monkeypatch.setattr(config, "FORM_TIPS", True)          # Luis schaltet sie später wieder ein -> bleibt an
     eng.migrate_form_pause()
     assert config.FORM_TIPS is True
+
+
+def test_splitting_a_broken_page_does_not_pause_polymarket(tmp_path, monkeypatch):
+    """2.11.4 – live 29.11. nach 2.11.3: Seite (2 Versuche) + 25er-Stück (2 Versuche) + 5er-Stück = 5 Fehler 500 in Folge,
+    Polymarket 5 min pausiert, Strategie-Agent gescheitert. Teilstücke sind jetzt Proben ohne Wiederholung und zählen
+    nicht zur Fehlerserie – über den echten Weg polymarket.fetch_markets -> http -> sources geprüft."""
+    import time as _t
+
+    from polybot import http
+    from polybot.agents import strategy as S
+    items = [{"id": str(i)} for i in range(250)]
+
+    class R:
+        def __init__(self, code, data):
+            self.status_code, self._d, self.headers, self.text = code, data, {}, "internal server error"
+
+        def json(self):
+            return self._d
+
+    def get(url, params=None, timeout=None, headers=None):
+        lo, n = params["offset"], params["limit"]
+        return R(500, None) if lo <= 101 < lo + n else R(200, items[lo:lo + n])   # defekt gleich vorn
+    monkeypatch.setattr(http.SESSION, "get", get)
+    monkeypatch.setattr(http.time, "sleep", lambda s: None)
+    sources.reset()
+    sa = S.StrategyAgent(Store(str(tmp_path / "s.sqlite")), fetch_history=lambda *a: [])
+    got, bad = sa.fetch_page({"tag_id": 1}, 100, 100, _t.time() + 60)
+    assert (len(got), bad) == (99, 1)
+    assert sources.paused("polymarket_gamma") == 0 and sources.streak("polymarket_gamma") == 0
+    sources.reset()

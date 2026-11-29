@@ -1,7 +1,7 @@
 # Entwicklungs-Roadmap
 
 Priorität: **1** = verhindert Schaden oder ist Voraussetzung · **2** = Kern des Zielsystems · **3** = Ausbau.
-Status: ✅ erledigt (mit Tests belegt) · 🔧 in Arbeit · ⏳ geplant. Stand: 29.11.2026, Version 2.11.3.
+Status: ✅ erledigt (mit Tests belegt) · 🔧 in Arbeit · ⏳ geplant. Stand: 29.11.2026, Version 2.11.4.
 
 ## Phase 1–2 · Audit und Architektur — ✅
 Dokumente: `PROJECT_AUDIT.md`, `SYSTEM_ARCHITECTURE.md`, `TECHNICAL_DEBT.md`, `RISK_REGISTER.md`, diese Datei.
@@ -240,6 +240,7 @@ lag gegen den Markt gesichert schlechter (Tischtennis, Brier 0,288 gegen 0,238, 
 | Form (Elo): Wetten einmalig ausgeschaltet (`Engine.migrate_form_pause`, kv `form_pause_v1`, Einstellung `FORM_TIPS`); Prognosen laufen weiter als `form.elo` in die Prognose-Historie | ✅ mit Test |
 | Bericht im Railway-Log mit Zeilennummer (`CLAUDE-REVIEW#<Nr>| <Zeile>| …`): Railway lieferte Zeilen derselben Millisekunde teils vertauscht (Bericht #6: Strategie-Zeilen in der Quellen-Tabelle) | ✅ mit Test |
 | Test „Wetten im Rückblick“ hing am heutigen Datum (14-Tage-Grenze) – `bets_review` bekommt den Berichtszeitpunkt | ✅ |
+| 2.11.4 nach dem Live-Start: Der Strategie-Agent scheiterte weiter (19:46, 20:19). Ursache im Log: Seite mit Fehler 500 (2 Versuche) + 25er-Stück (2 Versuche) + 5er-Stück = 5 Fehler in Folge, wenn der defekte Eintrag vorn liegt. Teilstücke laufen jetzt als Probe (`polymarket.fetch_markets(probe=True)`: kein zweiter Versuch, zählt nicht zur Fehlerserie, `sources.after(streak=False)`) | ✅ mit Test |
 
 Prüfen im Bericht Mi 02.12.: Wächst „gesammelte Ergebnisse je Sportart“ wieder, läuft der Rückwärts-Zeiger über den 22.11.
 hinaus, und scheitert der Strategie-Agent seltener? Form-Wetten erst wieder einschalten, wenn das Modell gegen den Markt

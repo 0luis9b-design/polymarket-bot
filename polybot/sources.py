@@ -113,7 +113,7 @@ def before(sid, weight=None):
     return w
 
 
-def after(sid, ok, status=None, ms=0.0, msg=""):
+def after(sid, ok, status=None, ms=0.0, msg="", streak=True):
     cfg = SOURCES.get(sid, SOURCES["sonstige"])
     stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with _lock:
@@ -130,7 +130,8 @@ def after(sid, ok, status=None, ms=0.0, msg=""):
         # 24.–29.11.: Die stündliche Ablehnung beim Form-Modell (422) zählte zur Fehlerserie; zusammen mit den Fehlern 500
         # beim Teilen einer Seite im Strategie-Agenten ergab das 5 in Folge -> Polymarket 5 min pausiert, Agent gescheitert.
         # 403/451 (gesperrt) und 429 (gebremst) zählen weiter.
-        if status in REJECTED:
+        # streak=False: gezielte Probe (2.11.4, Teilen einer Seite mit Fehler 500 im Strategie-Agenten)
+        if status in REJECTED or not streak:
             return
         rt["streak"] += 1
         if status == 429:

@@ -217,9 +217,12 @@ def fetch_markets_by_ids(ids):
     return result
 
 
-def fetch_markets(params):
-    """Flache Marktliste (höchstens 100 pro Seite). Viel kleiner als /events – für Katalog und Historie."""
-    data = get_json(f"{GAMMA}/markets", params=params, retries=1)
+def fetch_markets(params, probe=False):
+    """Flache Marktliste (höchstens 100 pro Seite). Viel kleiner als /events – für Katalog und Historie.
+
+    probe=True (2.11.4): ein Teilstück beim Umgehen eines defekten Eintrags – ohne Wiederholung, und ein Fehler zählt
+    nicht zur Fehlerserie der Quelle (sonst pausiert das gezielte Suchen nach dem defekten Eintrag Polymarket selbst)."""
+    data = get_json(f"{GAMMA}/markets", params=params, retries=0 if probe else 1, streak=not probe)
     return data if isinstance(data, list) else (data.get("data") or [])
 
 

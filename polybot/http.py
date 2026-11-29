@@ -21,7 +21,7 @@ class HttpError(Exception):
         self.blocked = blocked
 
 
-def _request(url, params, retries, parse, headers=None, timeout=None):
+def _request(url, params, retries, parse, headers=None, timeout=None, streak=True):
     sid = sources.source_for(url)
     last = None
     for attempt in range(retries + 1):
@@ -35,7 +35,7 @@ def _request(url, params, retries, parse, headers=None, timeout=None):
             r = SESSION.get(url, params=params, timeout=timeout or config.HTTP_TIMEOUT, headers=headers)
             ms = (time.time() - t0) * 1000
             if r.status_code >= 400:
-                sources.after(sid, False, r.status_code, ms, f"HTTP {r.status_code}")
+                sources.after(sid, False, r.status_code, ms, f"HTTP {r.status_code}", streak=streak)
                 last = HttpError(f"HTTP {r.status_code} bei {url}: {r.text[:200]}", r.status_code, r.headers)
                 if r.status_code == 429 or (400 <= r.status_code < 500):
                     break  # 429: Quelle ist jetzt pausiert; 4xx: Wiederholen hilft nicht
@@ -53,8 +53,9 @@ def _request(url, params, retries, parse, headers=None, timeout=None):
     raise last
 
 
-def get_json(url, params=None, retries=2, want_headers=False, headers=None):
-    data, hdrs = _request(url, params, retries, lambda r: r.json(), headers=headers)
+def get_json(url, params=None, retries=2, want_headers=False, headers=None, streak=True):
+    """streak=False: ein Fehler der Antwort zählt in der Statistik, aber nicht zur Fehlerserie (gezielte Probe-Abrufe)."""
+    data, hdrs = _request(url, params, retries, lambda r: r.json(), headers=headers, streak=streak)
     return (data, hdrs) if want_headers else data
 
 
