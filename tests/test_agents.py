@@ -813,6 +813,7 @@ def test_coordinator_cycle_runs_background_agents_within_budget(tmp_path, monkey
     assert set(tick["gelaufen"]) >= {"scanner", "news", "learning", "strategy", "guardian"} and tick["zurückgestellt"] == []
     line = [r.getMessage() for r in caplog.records if r.name == "polybot.takt"][-1]                          # Zustand steht auch im Log
     assert "gelaufen: scanner" in line and "Agenten mit Fehler: keine" in line and "Märkte offen" in line
+    assert "Speicher: Prozess" in line and tick["speicher"]["vorher_mb"] is not None                        # 2.11.5
     states = {a["id"]: a for a in co.registry.view()}
     assert all(states[k]["state"] == "ok" for k in ("trader", "scanner", "news", "learning", "strategy", "guardian")), states
     assert store.scalar("SELECT COUNT(*) FROM source_stats") >= 0

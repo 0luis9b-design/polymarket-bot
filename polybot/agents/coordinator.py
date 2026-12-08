@@ -14,7 +14,7 @@ import logging
 import time
 from datetime import datetime, timezone
 
-from .. import config, events, reports, settings, sources
+from .. import config, events, reports, settings, sources, speicher
 from . import Agent, Registry
 from .guardian import GuardianAgent
 from .learning import LearningAgent
@@ -130,6 +130,12 @@ class Coordinator:
             pass
         self.last_tick = {"zeit": now.isoformat(timespec="seconds"), "dauer": round(time.time() - t0, 1), "gelaufen": ran,
                           "zurückgestellt": skipped, "budget": config.CYCLE_BUDGET_SEC}
+        # Nach dem Takt freien Speicher an das System zurückgeben (2.11.5, Railway-Kosten) – ändert keine Wette
+        try:
+            frei, mess = speicher.freigeben(), speicher.messen()
+            self.last_tick["speicher"] = {**frei, **mess}
+        except Exception:  # noqa: BLE001 – Aufräumen darf den Takt nie stören
+            pass
         self._log_tick(ran, skipped)
         return self.last_tick
 
@@ -154,10 +160,11 @@ class Coordinator:
             paused_acc = sorted(k for k, r in (self.engine.state.get("paused") or {}).items() if r) if self.engine is not None else []
             log.info("Takt %.0f s · gelaufen: %s · zurückgestellt: %s · Agenten mit Fehler: %s · pausierte Quellen: %s · "
                      "heute vom Budget gebremst: %s · Prüfung: %s · aktive Modelle: %s · pausierte Konten: %s · "
-                     "Bestand: %s Märkte offen (%s mit Modell), %s Prognosen, %s Ergebnisse, %s im Datensatz, %s Schlagzeilen",
+                     "Bestand: %s Märkte offen (%s mit Modell), %s Prognosen, %s Ergebnisse, %s im Datensatz, %s Schlagzeilen · "
+                     "Speicher: %s",
                      self.last_tick["dauer"], ", ".join(parts) or "–", ", ".join(skipped) or "–", "; ".join(failing) or "keine",
                      ", ".join(paused) or "keine", ", ".join(held) or "nichts", check, models, ", ".join(paused_acc) or "keine", c["märkte_offen"], c["märkte_mit_modell"], c["prognosen"], c["ergebnisse"],
-                     c["entschiedene_märkte_datensatz"], c["nachrichten"])
+                     c["entschiedene_märkte_datensatz"], c["nachrichten"], speicher.zeile(sp, sp) if (sp := self.last_tick.get("speicher")) else "–")
         except Exception:  # noqa: BLE001 – eine Logzeile darf nie stören
             pass
 

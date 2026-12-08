@@ -11,7 +11,7 @@ import threading
 import time
 from datetime import timedelta
 
-from .. import config, events, sources
+from .. import config, events, sources, speicher
 from . import Agent
 
 RAM_WARN_MB = 1500
@@ -150,6 +150,7 @@ class GuardianAgent(Agent):
     def backup(self, day):
         try:
             name, size = self.store.backup(config.BACKUP_KEEP)
+            speicher.cache_verwerfen(name)   # die Sicherung wird nur bei einer Wiederherstellung gelesen (2.11.5)
         except Exception as e:  # noqa: BLE001
             events.emit(self.store, "hoch", "sicherung", "Tägliche Sicherung fehlgeschlagen", f"{type(e).__name__}: {e}", key="backup-fail", agent=self.id)
             return "fehlgeschlagen"
