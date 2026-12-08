@@ -8,8 +8,11 @@ frei gewordene Speicher beim Prozess liegen, statt an das System zurückzugehen.
 Was hier passiert, ändert nichts an Wetten oder Prognosen:
   * `freigeben()` räumt nach jedem Takt auf (Pythons Müllabfuhr, dann `malloc_trim` der C-Bibliothek, die
     freie Blöcke an das System zurückgibt).
-  * `cache_verwerfen(pfad)` sagt dem System, dass eine eben geschriebene Datei (die tägliche Sicherung) nicht im
-    Datei-Cache bleiben muss – sie wird nur bei einer Wiederherstellung gelesen.
+  * `cache_verwerfen(pfad)` sagt dem System, dass eine Datei nicht im Datei-Cache bleiben muss: die tägliche
+    Sicherung (wird nur bei einer Wiederherstellung gelesen) und nach jedem Takt die Datenbank selbst (2.11.6).
+    Messung nach dem ersten Takt mit 2.11.5: Prozess 164 MB, Container 647 MB, davon 461 MB Datei-Cache – das ist
+    fast die ganze Datenbank (456 MB), die zwischen den Takten ungenutzt im Speicher lag und mitberechnet wurde.
+    SQLite liest beim nächsten Takt von der Platte; nur ungeänderte Seiten werden verworfen, nichts geht verloren.
   * `messen()` liefert die Zahlen für die Takt-Zeile im Log: Prozess, Container, davon Datei-Cache.
 Was das System nicht hergibt (z. B. unter Windows oder ohne cgroup), bleibt None.
 """
@@ -91,8 +94,11 @@ def freigeben():
     return {"vorher_mb": vorher, "nachher_mb": _rss_mb(), "malloc_trim": getrimmt}
 
 
-def cache_verwerfen(pfad):
-    """Datei aus dem Datei-Cache des Systems nehmen (nur ein Hinweis an das System; Inhalt und Datei bleiben)."""
+def cache_verwerfen(pfad, sync=True):
+    """Datei aus dem Datei-Cache des Systems nehmen (nur ein Hinweis an das System; Inhalt und Datei bleiben).
+
+    `sync=False` für die laufende Datenbank: SQLite schreibt selbst auf die Platte; verworfen werden dann nur die
+    Seiten, die schon dort stehen."""
     if not hasattr(os, "posix_fadvise"):
         return False
     try:
@@ -100,7 +106,8 @@ def cache_verwerfen(pfad):
     except OSError:
         return False
     try:
-        os.fsync(fd)
+        if sync:
+            os.fsync(fd)
         os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
         return True
     except OSError:

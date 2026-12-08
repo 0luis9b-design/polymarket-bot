@@ -287,6 +287,7 @@ PROPOSAL_REJECT_DAYS = _i("PROPOSAL_REJECT_DAYS", 7)  # abgelehnter Vorschlag ko
 REPORT_DAYS = [int(x) for x in os.environ.get("REPORT_DAYS", "2,6").split(",") if x.strip().isdigit()]  # 0=Mo … 6=So
 REPORT_HOUR = _i("REPORT_HOUR", 17)
 BACKUP_KEEP = _i("BACKUP_KEEP", 7)
+DB_CACHE_DROP = _i("DB_CACHE_DROP", 1)   # 1: Datenbank nach jedem Takt aus dem Datei-Cache nehmen (Speicherkosten, 2.11.6); 0: aus
 CYCLE_BUDGET_SEC = _f("CYCLE_BUDGET_SEC", 240)        # so lange darf ein ganzer Takt höchstens dauern
 SELF_RESTART_MIN = _f("SELF_RESTART_MIN", 45)         # hängt ein Takt länger, beendet sich der Prozess (Railway startet neu)
 RETAIN_SNAPSHOT_DAYS = _i("RETAIN_SNAPSHOT_DAYS", 14)

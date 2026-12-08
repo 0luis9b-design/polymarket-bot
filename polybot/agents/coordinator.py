@@ -130,9 +130,14 @@ class Coordinator:
             pass
         self.last_tick = {"zeit": now.isoformat(timespec="seconds"), "dauer": round(time.time() - t0, 1), "gelaufen": ran,
                           "zurückgestellt": skipped, "budget": config.CYCLE_BUDGET_SEC}
-        # Nach dem Takt freien Speicher an das System zurückgeben (2.11.5, Railway-Kosten) – ändert keine Wette
+        # Nach dem Takt freien Speicher an das System zurückgeben (2.11.5) und die Datenbank aus dem Datei-Cache
+        # nehmen (2.11.6) – Railway berechnet beides mit. Ändert keine Wette.
         try:
-            frei, mess = speicher.freigeben(), speicher.messen()
+            frei = speicher.freigeben()
+            if config.DB_CACHE_DROP:
+                for ext in ("", "-wal"):
+                    speicher.cache_verwerfen(self.store.path + ext, sync=False)
+            mess = speicher.messen()
             self.last_tick["speicher"] = {**frei, **mess}
         except Exception:  # noqa: BLE001 – Aufräumen darf den Takt nie stören
             pass

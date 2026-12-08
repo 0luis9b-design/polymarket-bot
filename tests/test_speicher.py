@@ -31,6 +31,20 @@ def test_cache_verwerfen_laesst_die_datei_unveraendert(tmp_path):
     assert speicher.cache_verwerfen(str(tmp_path / "fehlt.sqlite")) is False
 
 
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="posix_fadvise nur unter Linux geprüft")
+def test_cache_verwerfen_bei_laufender_datenbank_ohne_sync(tmp_path):
+    import sqlite3
+    db = sqlite3.connect(str(tmp_path / "bot.sqlite"))
+    db.execute("PRAGMA journal_mode=WAL")
+    db.execute("CREATE TABLE t (x)")
+    db.executemany("INSERT INTO t VALUES (?)", [(i,) for i in range(1000)])
+    db.commit()
+    for ext in ("", "-wal"):
+        speicher.cache_verwerfen(str(tmp_path / "bot.sqlite") + ext, sync=False)
+    assert db.execute("SELECT COUNT(*), SUM(x) FROM t").fetchone() == (1000, 499500)   # Daten unverändert lesbar
+
+
 def test_zeile():
     text = speicher.zeile({"vorher_mb": 512.4, "nachher_mb": 301.0},
                           {"container_mb": 640.2, "cache_mb": 210.0})

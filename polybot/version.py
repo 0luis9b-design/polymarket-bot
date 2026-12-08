@@ -1,8 +1,9 @@
 """Versionsstand des Systems. CHANGES wird im Claude-Bericht unter „Neue Funktionen“ gezeigt."""
-VERSION = "2.11.5"
+VERSION = "2.11.6"
 
 # (Datum, Version, Text) – neueste zuerst
 CHANGES = [
+    ("2026-12-08", "2.11.6", "Betrieb: Die Datenbank wird nach jedem Takt aus dem Datei-Cache genommen – die erste Messung zeigte 461 von 647 MB Container-Speicher als Datei-Cache, fast die ganze Datenbank (456 MB), ungenutzt zwischen den Takten und von Railway mitberechnet. Abschaltbar mit DB_CACHE_DROP=0"),
     ("2026-12-08", "2.11.5", "Betrieb: Nach jedem Takt wird frei gewordener Arbeitsspeicher an das System zurückgegeben, und die tägliche Sicherung bleibt nicht im Datei-Cache – Railway berechnet den Speicher des Containers (im Schnitt 0,83 GB, der größte Kostenpunkt). Die Takt-Zeile im Log zeigt jetzt Prozess- und Container-Speicher. Wetten und Prognosen ändern sich nicht"),
     ("2026-11-29", "2.11.4", "Strategie-Agent: Beim Umgehen eines defekten Polymarket-Eintrags zählen die Teilstücke nicht mehr zur Fehlerserie – das gezielte Suchen pausierte Polymarket selbst für 5 Minuten, der Datensatz wuchs nicht"),
     ("2026-11-29", "2.11.3", "Form-Modell: Ergebnisse werden wieder gesammelt – Polymarket lehnte seit 23.11. das Weiterblättern mit Seitenzahl ab („offset too large“), jetzt Abruf mit Zeiger (/markets/keyset) und höchstens 15 Seiten je Tag"),
